@@ -52,7 +52,17 @@ Recordings on 2026-11-29 added the following. The details are in [`readers.md`](
 - **Top speed and MAX are different.** Full throttle levels off near 350 m/s. One more tap of E then switches to MAX, which lights the hatched top part of the gauge and reaches about 595 m/s. One tap of Q leaves MAX.
 - **Full reverse** levels off near -87 m/s.
 
-This may differ between ships. The ship's inventory is labelled "Creation", followed by an ID, and other pilots' ships of the same look carry a "[Creation]" tag, so the ship type appears to be Creation.
+This may differ between ships.
+
+**Strafing**, from session `20261129-152218` on 2026-11-29, with aimed flight on:
+
+- **The speed number is the ship's total speed, not its forward speed.** From a stop with the throttle at zero, holding A, D, W or S for 3 seconds took the number to 125–150 m/s. A 6.4 second hold reached 223 m/s and was still rising.
+- **The throttle gauge does not move** while strafing.
+- **On release the speed falls away**, to roughly 40% after 2 seconds.
+- **At a throttle of 0.38**, flying at about 190 m/s, a 4–5 second strafe raised the number to about 250 m/s. That fits a sideways speed of about 160 m/s added at right angles.
+- So a ship that reads 0 m/s is stopped, but a ship that reads 150 m/s may be moving sideways, not forward.
+
+**Not checked**: strafing with aimed flight off (Alt with W, A, S, D). The recording ended during the first of those holds. Which way each key moves the ship was not measured, because the dock's label was not on screen. The ship's inventory is labelled "Creation", followed by an ID, and other pilots' ships of the same look carry a "[Creation]" tag, so the ship type appears to be Creation.
 
 The character screen lists four piloting effects: thrust multiplier, warp speed multiplier, inertia modifier, and angular agility. All four were 0% on 2026-11-22, with the piloting skill at 0.03. If these rise, the ship will accelerate and turn differently, so each recording's metadata should note them.
 
