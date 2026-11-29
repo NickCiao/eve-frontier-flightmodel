@@ -45,6 +45,14 @@ uv run eve-read F:\eve-flight-recordings\<session>
 
 This runs the state readers over every frame and writes `readings.csv` in the session folder. What each reading means, and how well it was checked, is in [`docs/readers.md`](../docs/readers.md).
 
+## Trim
+
+```powershell
+uv run eve-trim F:\eve-flight-recordings\<session>
+```
+
+This cuts out the frames where the game was not in front, such as the start of a session or a switch to another window. `--dry-run` only prints what would go. The originals are moved to `original/` in the session folder.
+
 ## Files
 
 | File | Purpose |
@@ -55,5 +63,6 @@ This runs the state readers over every frame and writes `readings.csv` in the se
 | `eve_capture/replay.py` | The replay viewer |
 | `eve_capture/readers.py` | The state readers: speed, throttle, range, nose circle |
 | `eve_capture/read_session.py` | Runs the readers over a session |
+| `eve_capture/trim.py` | Cuts out frames where the game was not in front |
 | `eve_capture/assets/` | Character shapes and the target's name image, cut from the game's display |
 | `client_settings.json` | The fixed client settings, copied into each session |

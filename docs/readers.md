@@ -105,10 +105,10 @@ Nick recorded session `20261129-130344`: E tapped up to full, Q tapped down thro
 **What the gauge shows**
 
 - **Forward fill is bright orange, reverse fill is white.** Both show the throttle setting, not the speed: the fill moves at once on a tap, and the speed marker follows.
-- **Full forward throttle reads 0.79, not 1.** The top fifth of the gauge is hatched and is only filled during Leap, where the reading reaches 1.
+- **Full forward throttle reads 0.79, not 1.** The top fifth of the gauge is hatched and lights up only at MAX or during Leap, where the reading is 1. See the next recording, below.
 - **Reverse has 9 even steps.** Each tap moved the reading by about one ninth.
 - **Forward steps were not even.** 33 taps took the gauge from zero to full. One tap moved the reading by 0.014 to 0.050, and longer presses moved it further (taps lasted 43 to 113 ms). Whether a tap is one fixed step is **not settled**; the earlier count of 35 steps is not confirmed.
-- **Full throttle speed** settled near 595 m/s. **Full reverse** settled at -87 m/s.
+- **Speed at MAX** settled near 595 m/s. **Full reverse** settled at -87 m/s.
 
 **A fault this found.** The reader looked for orange in the reverse part, so every reverse setting read as 0. It now reads the white fill. The readings on earlier sessions gave 0 for any reverse throttle.
 
@@ -122,7 +122,33 @@ Session `20261129-131811`: toggles of aimed flight, slow camera sweeps with aime
 
 - **The compass strip follows the camera, not the ship.** It moved through the sweeps made with aimed flight off.
 - **The hint bar names the mode.** It shows "Disable Aimed Flight" when aimed flight is on and "Enable Aimed Flight" when it is off, and its layout shifts. A reader for this is **not built yet**.
-- **Pixels to angles is still open.** The recording was made close to station walls with no target label on screen, and tracking the scene directly did not give a usable result.
+- **Pixels to angles** could not be worked out from this recording: it was made close to station walls with no target label on screen. It was done from the next recording, below.
+
+## The calibration and approach recording on 2026-11-29
+
+Session `20261129-141154`, about ten minutes: a slow camera sweep with aimed flight off, throttle holds, then five approaches to the Supply Dock from about 10 km, each ending in range and under 10 m/s. The dock's name was found on 5,715 of 5,720 frames.
+
+**Pixels to angles.** The compass strip has a tick every 30 degrees, 292 pixels apart. During the sweep the compass was tracked from frame to frame and compared with where the dock's label sat on screen. The label's offset from the screen centre fits `1970 × tan(angle)`, with an error of about 16 pixels. The same value came out on the left and right halves of the screen.
+
+- **Focal length: 1,970 pixels.** That is a field of view of about **88.5 degrees** across the screen, and about 34 pixels a degree at the centre.
+- `offset_degrees(dx, dy)` in `readers.py` does the conversion.
+- **Limits.** The tick spacing was measured to about 1%. The compass gives the angle across only, so the up-and-down scale is assumed to be the same. The label sticks close to the centre circle when the dock is within about 300 pixels of the centre, so those frames were left out of the fit; near the centre the label is not a good guide to where the dock is. Near the screen edge the label is held at the edge.
+
+**Holding E or Q.** The throttle is continuous, not stepped, going forward.
+
+- Held E takes the gauge from zero to full in about 2.0 seconds. This explains the uneven tap sizes in the step test: a tap is a short hold.
+- Held Q from zero reaches full reverse in about 0.6 seconds.
+- Held Q from forward throttle stops at zero. Q has to be released and pressed again to go into reverse.
+
+**Top speed and MAX are two settings.** Nick explained this on 2026-11-29, and the step test shows it.
+
+- Holding or tapping E fills the solid part of the gauge, up to a reading of 0.79. Speed then levels off near 350 m/s.
+- **One more tap of E at that point switches to MAX.** The hatched top part of the gauge lights up, and speed climbs to about 595 m/s.
+- One tap of Q leaves MAX and returns to full throttle.
+- The reader now gives 1 at MAX and at most 0.79 otherwise. In the step test it read 1 from the extra tap of E until the first tap of Q, and at no other time.
+- Leap also lights the top part, so Leap reads 1 as well. The reader does not tell MAX from Leap; the speed does, since Leap is far faster.
+
+In this session Nick did not switch to MAX, so speed levelled off near 352 m/s.
 
 ## Speed of the readers
 

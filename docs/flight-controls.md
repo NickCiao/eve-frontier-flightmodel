@@ -44,7 +44,15 @@ Turn, strafe, and roll keys act only while held. The ship has inertia, so a turn
 
 Holding E or Q keeps raising or lowering the throttle for as long as the key is held. Nick confirmed this on 2026-11-22, and the ten-minute recording shows the gauge falling over several frames during a 0.7 second hold of Q. So the throttle level cannot be worked out by counting key presses. It has to be read from the gauge.
 
-On the ship used for this check, the throttle has 35 steps forward and 9 steps in reverse. This may differ between ships. The ship's inventory is labelled "Creation", followed by an ID, and other pilots' ships of the same look carry a "[Creation]" tag, so the ship type appears to be Creation.
+Recordings on 2026-11-29 added the following. The details are in [`readers.md`](readers.md).
+
+- **Forward throttle is continuous, not stepped.** A tap is a short hold. Holding E takes it from zero to full in about 2 seconds. The earlier count of 35 forward steps is withdrawn.
+- **Reverse has 9 steps.** Holding Q from zero reaches full reverse in about 0.6 seconds.
+- **Holding Q from forward throttle stops at zero.** Q has to be released and pressed again to go into reverse.
+- **Top speed and MAX are different.** Full throttle levels off near 350 m/s. One more tap of E then switches to MAX, which lights the hatched top part of the gauge and reaches about 595 m/s. One tap of Q leaves MAX.
+- **Full reverse** levels off near -87 m/s.
+
+This may differ between ships. The ship's inventory is labelled "Creation", followed by an ID, and other pilots' ships of the same look carry a "[Creation]" tag, so the ship type appears to be Creation.
 
 The character screen lists four piloting effects: thrust multiplier, warp speed multiplier, inertia modifier, and angular agility. All four were 0% on 2026-11-22, with the piloting skill at 0.03. If these rise, the ship will accelerate and turn differently, so each recording's metadata should note them.
 
@@ -114,7 +122,7 @@ This list decides the action format for the world model.
 
 | Setting | Changed by | Values | Shown on screen |
 | --- | --- | --- | --- |
-| Throttle level | E, Q, Ctrl-Space | 35 steps forward, zero, 9 steps reverse on this ship | The throttle gauge at the left, marked R, 0, and MAX |
+| Throttle level | E, Q, Ctrl-Space | Continuous forward up to full, then MAX; zero; 9 steps reverse on this ship | The throttle gauge at the left, marked R, 0, and MAX |
 | Aimed flight | C | On or off | The hint bar, and the two circles when on |
 | Camera direction | Mouse | Continuous | With aimed flight on, the red circle's offset from the centre |
 | View | F1, F2 | CAM or TAC | The whole display changes |

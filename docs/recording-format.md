@@ -93,6 +93,21 @@ The game writes plain text logs to `Documents\Frontier\logs\Gamelogs`. At the en
 
 Neither pilot reads these logs. They are kept for checking the readers.
 
+## Trimmed sessions
+
+Added on 2026-11-29. The recorder captures the whole monitor, so a session holds frames of the desktop wherever the game was not in front: the first second or two, and any time the pilot switched away. `uv run eve-trim <session>` removes them.
+
+- **What is removed:** from one second before the game lost focus to half a second after it came back, widened to whole groups of ten frames so the video can be cut on keyframes.
+- **The video is copied, not encoded again.** The frames that stay are unchanged. The tool checks this on a few frames before it replaces anything.
+- **`frames.csv` gains a column, `orig_frame`**, the frame's number before trimming. `frame` is renumbered from 0, so row n is still frame n of the video.
+- **Times are unchanged.** `t_ns` jumps wherever frames were removed, so do not assume frames are 100 ms apart. Check `t_ns`.
+- **`inputs.csv` is unchanged.**
+- **`meta.json` gains a `trim` block** listing the ranges of original frames that were kept.
+- **`readings.csv`**, if present, is cut to the same frames.
+- **The originals** are moved into `original/` in the session folder, to be deleted by hand.
+
+All seven sessions recorded up to 2026-11-29 were trimmed on that date, and their originals were deleted on Nick's instruction.
+
 ## For Stage 5
 
 - Decode `video.mkv` with ffmpeg or PyAV. Any recent build reads HEVC 4:4:4.

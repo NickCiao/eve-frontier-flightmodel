@@ -12,6 +12,7 @@ model is never trained on them.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +25,7 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 GAUGE_X0, GAUGE_X1 = 975, 981      # columns inside the bar
 GAUGE_Y_MAX = 686                  # top of the bar (full throttle)
 GAUGE_Y_ZERO = 1385                # just above the zero mark
+GAUGE_Y_HATCH_END = 820            # bottom of the hatched top part, which is lit only at MAX
 GAUGE_Y_REV0, GAUGE_Y_REV1 = 1394, 1478  # the reverse part, below zero
 GAUGE_REV_FULL = 79                # rows of white fill at full reverse
 
@@ -37,6 +39,14 @@ NOSE_RADIUS = 100
 NOSE_MIN_SCORE = 0.75
 NAME_ROW0, NAME_ROW1 = 6, 28  # the rows of a 35-row target name image that hold the letters
 SCREEN_CX, SCREEN_CY = 1920, 1080
+# The camera's focal length in pixels, measured on 2026-11-29 from the compass strip.
+# It gives a field of view of about 88.5 degrees across the screen.
+FOCAL_PX = 1970.0
+
+
+def offset_degrees(dx: float, dy: float) -> tuple[float, float]:
+    """Turn an offset from the screen centre, in pixels, into degrees right and degrees down."""
+    return math.degrees(math.atan2(dx, FOCAL_PX)), math.degrees(math.atan2(dy, FOCAL_PX))
 
 GLYPH_H, GLYPH_W = 14, 12
 DIGITS = "0123456789"
@@ -218,6 +228,10 @@ class Readers:
                     break
             y -= 1
         forward = (GAUGE_Y_ZERO - top) / (GAUGE_Y_ZERO - GAUGE_Y_MAX)
+        # One more press of E at full throttle switches to MAX. The hatched top part of the
+        # gauge, above a wider divider, then lights up as well.
+        if forward > 0.77 and fill[GAUGE_Y_MAX + 6:GAUGE_Y_HATCH_END].mean() > 0.75:
+            forward = 1.0
         # reverse: the fill is white, and runs down from the zero mark. The speed marker
         # can sit across it, so a short break is allowed.
         white = col.min(axis=1) > 240
