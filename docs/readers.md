@@ -15,6 +15,8 @@ Each reading is a value and a confidence from 0 to 1. A missing value means the 
 | `speed_mps` | Speed in metres a second. Negative in reverse | The white number above the orange marker beside the throttle gauge |
 | `speed_marker_y` | The marker's row on screen. It slides up the gauge with speed | The marker |
 | `throttle` | From -1 (full reverse) to 1 (full forward) | How far the gauge is filled with bright orange |
+| `aimed_flight` | True while aimed flight is on, False while it is off. Missing when the hint bar is hidden or shows other hints | The hint bar says "Disable Aimed Flight" or "Enable Aimed Flight" |
+| `docked` | True while the dock's window is open | The window's title, "DOCKED AT:" |
 | `label_x`, `label_y` | The centre of the target's name on screen, in pixels | Matching an image of the name |
 | `range_m` | Metres left to the edge of docking range. 0 when in range | The "OUT OF RANGE" line above the name |
 | `in_range` | True when the line says "IN RANGE" | The same line |
@@ -150,6 +152,20 @@ Session `20261129-141154`, about ten minutes: a slow camera sweep with aimed fli
 
 In this session Nick did not switch to MAX, so speed levelled off near 352 m/s.
 
+## Steering mode, docking, and turn response on 2026-11-29
+
+**Steering mode.** `aimed_flight` is read from the hint bar. On the steering session it changed at each of Nick's eleven presses of C and at no other time. It is missing while the display is hidden, while docked, and for a frame now and then when something bright passes behind the words. It adds about 2 ms a frame. `eve-read` also writes the mode the session starts in to `meta.json`.
+
+**Docking.** `docked` is true while the dock's window is on screen. In session `20261129-112921` it is true for two stretches, each a few seconds long. The throttle gauge can still be read faintly behind the window, so `docked` is the reading to use for leaving those frames out. **Not checked**: other windows, such as the map or the inventory. Nothing marks those.
+
+**How fast the ship turns toward the camera**, from the camera flicks in session `20261129-131811` with aimed flight on. The angle between nose and camera was read from the nose circle while the mouse was still.
+
+- Over 16 turns starting 13 to 29 degrees off, the nose closed at **12 to 24 degrees a second** once moving. The median over the first half second was 13 degrees a second, since the turn starts slowly.
+- The rate was about the same stopped and at a throttle of 0.38.
+- **The nose circle disappears once the nose is within about 5 degrees of the camera.** Below that, the nose is taken to be at the screen centre.
+- The largest angle seen with the circle on screen was 29 degrees.
+- These are rough. Each turn gave only 6 to 20 frames, and turns during Leap, which Nick reports as much slower, were not measured.
+
 ## Speed of the readers
 
 About 76 ms a frame for all readings together, on one CPU core, measured on recorded frames. That is inside the 100 ms a frame allows at 10 frames a second, with little to spare.
@@ -167,7 +183,6 @@ This writes `readings.csv` in the session folder: the frame, its time, then a va
 ## Still open
 
 - The live speed test.
-- A hand check of the throttle reading.
 - What the two small orange scales at the top and right of the display show. They are not read.
-- Reading the steering mode from the hint bar. It is not in NIC-117's list, but the controller will want it.
-- Turning pixel offsets into angles.
+- A reading for targets that can be locked, which show no docking line.
+- Marking frames where a window other than the dock's is open.

@@ -20,7 +20,7 @@ import numpy as np
 
 from .readers import ClosingSpeed, Readers
 
-FIELDS = ["speed_mps", "speed_marker_y", "throttle", "label_x", "label_y", "range_m", "in_range",
+FIELDS = ["speed_mps", "speed_marker_y", "throttle", "aimed_flight", "docked", "label_x", "label_y", "range_m", "in_range",
           "nose_dx", "nose_dy", "target_dx", "target_dy", "closing_mps"]
 
 
@@ -44,6 +44,7 @@ def main(argv=None) -> int:
     closing = ClosingSpeed()
     header = ["frame", "t_ns"] + [c for k in FIELDS for c in (k, k + "_conf")]
     took = []
+    first_modes = []  # the steering mode on the first frames that show it
     n = 0
     with open(args.session / "readings.csv", "w", newline="") as out:
         writer = csv.writer(out)
@@ -58,6 +59,8 @@ def main(argv=None) -> int:
                 r = readers.read(im)
                 r["closing_mps"] = closing.update(frame_t[n] / 1e9, r["range_m"])
                 took.append(time.perf_counter() - t)
+                if len(first_modes) < 5 and r["aimed_flight"].value is not None:
+                    first_modes.append(r["aimed_flight"].value)
                 row = [n, frame_t[n]]
                 for k in FIELDS:
                     v = r[k]
@@ -65,6 +68,13 @@ def main(argv=None) -> int:
                 writer.writerow(row)
             n += 1
     proc.kill()
+    # The steering mode the session starts in, for anyone who follows it from C presses.
+    if len(first_modes) == 5 and len(set(first_modes)) == 1:
+        meta["aimed_flight_at_start"] = bool(first_modes[0])
+        (args.session / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        print(f"Aimed flight at the start: {'on' if first_modes[0] else 'off'}.")
+    else:
+        print("Aimed flight at the start could not be read.")
     ms = np.array(took) * 1000
     print(f"Read {len(took)} frames. Time per frame: median {np.median(ms):.0f} ms, "
           f"95th percentile {np.percentile(ms, 95):.0f} ms, slowest {ms.max():.0f} ms.")

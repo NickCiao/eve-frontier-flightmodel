@@ -39,6 +39,13 @@ NOSE_RADIUS = 100
 NOSE_MIN_SCORE = 0.75
 NAME_ROW0, NAME_ROW1 = 6, 28  # the rows of a 35-row target name image that hold the letters
 SCREEN_CX, SCREEN_CY = 1920, 1080
+
+# Hint bar: a row of key hints at the bottom of the screen. It names the steering mode.
+HINT_Y0, HINT_Y1 = 2086, 2128
+HINT_X0, HINT_X1 = 900, 2900
+# The title of the dock's window, "DOCKED AT:", which is always in the same place.
+DOCKED_X0, DOCKED_X1 = 1042, 1262
+DOCKED_Y0, DOCKED_Y1 = 366, 430
 # The camera's focal length in pixels, measured on 2026-11-29 from the compass strip.
 # It gives a field of view of about 88.5 degrees across the screen.
 FOCAL_PX = 1970.0
@@ -131,7 +138,10 @@ class Readers:
         # background, which changes from place to place and drags the score down.
         self.target_full = full[NAME_ROW0:NAME_ROW1]
         self.target_half = cv2.resize(self.target_full, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
-        self.in_range_tmpl = cv2.imread(str(ASSETS / "in_range.png"), cv2.IMREAD_GRAYSCALE).astype(np.float32)
+        self._hint_enable = cv2.imread(str(ASSETS / "hint_enable.png"), cv2.IMREAD_GRAYSCALE)
+        self._hint_disable = cv2.imread(str(ASSETS / "hint_disable.png"), cv2.IMREAD_GRAYSCALE)
+        self._docked_at = cv2.imread(str(ASSETS / "docked_at.png"), cv2.IMREAD_GRAYSCALE)
+        self.in_range_tmpl =cv2.imread(str(ASSETS / "in_range.png"), cv2.IMREAD_GRAYSCALE).astype(np.float32)
         r = NOSE_RADIUS // 2  # the ring is searched for at half size
         ring = np.zeros((2 * r + 5, 2 * r + 5), np.float32)
         cv2.circle(ring, (r + 2, r + 2), r, 1.0, 1)
@@ -412,12 +422,38 @@ class Readers:
                 "nose_dy": Reading(float(best_xy[1] - SCREEN_CY), best_score)}
 
     # -- everything ----------------------------------------------------------
+    # -- steering mode and docking --------------------------------------------
+
+    def aimed_flight(self, im: np.ndarray) -> Reading:
+        """True while aimed flight is on, False while it is off, from the hint bar.
+
+        The bar says "Disable Aimed Flight" while it is on and "Enable Aimed
+        Flight" while it is off. The bar slides sideways as its hints change, so
+        the words are searched for along its whole row. None when neither is
+        there: the bar is hidden, or a module is equipped and the bar shows
+        other hints.
+        """
+        strip = cv2.cvtColor(im[HINT_Y0:HINT_Y1, HINT_X0:HINT_X1], cv2.COLOR_BGR2GRAY)
+        on = float(np.nan_to_num(cv2.matchTemplate(strip, self._hint_disable, cv2.TM_CCOEFF_NORMED)).max())
+        off = float(np.nan_to_num(cv2.matchTemplate(strip, self._hint_enable, cv2.TM_CCOEFF_NORMED)).max())
+        if max(on, off) < 0.6:
+            return NOTHING
+        return Reading(on > off, max(on, off))
+
+    def docked(self, im: np.ndarray) -> Reading:
+        """True while the dock's window is open, which it is for as long as the ship is docked."""
+        patch = cv2.cvtColor(im[DOCKED_Y0:DOCKED_Y1, DOCKED_X0:DOCKED_X1], cv2.COLOR_BGR2GRAY)
+        score = float(np.nan_to_num(cv2.matchTemplate(patch, self._docked_at, cv2.TM_CCOEFF_NORMED)).max())
+        return Reading(score > 0.7, score if score > 0.7 else 1.0 - score)
+
     def read(self, im: np.ndarray) -> dict[str, Reading]:
         speed, marker_y = self.speed(im)
         out = {
             "speed_mps": speed,
             "speed_marker_y": Reading(float(marker_y), 1.0) if marker_y is not None else NOTHING,
             "throttle": self.throttle(im),
+            "aimed_flight": self.aimed_flight(im),
+            "docked": self.docked(im),
         }
         half = cv2.resize(im, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
         out.update(self.target(im, half))

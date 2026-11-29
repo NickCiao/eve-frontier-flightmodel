@@ -112,7 +112,7 @@ All seven sessions recorded up to 2026-11-29 were trimmed on that date, and thei
 
 - Decode `video.mkv` with ffmpeg or PyAV. Any recent build reads HEVC 4:4:4.
 - Reading from `/mnt/f` is fine for a one-off conversion, at about 230 MB a second for large files. Train from a copy on WSL's own disk.
-- The persistent settings are not in `inputs.csv`. The throttle level cannot be counted from `e` and `q` presses, because holding either key keeps changing it. It has to be read from the gauge in the frame. Every session starts with aimed flight on.
+- The persistent settings are not in `inputs.csv`. The throttle level cannot be counted from `e` and `q` presses, because holding either key keeps changing it. It has to be read from the gauge in the frame. A session does not always start with aimed flight on: two of the first eight start with it off. `eve-read` reads the starting mode from the hint bar and writes it into `meta.json` as `aimed_flight_at_start`, true or false, at the top level. The `aimed_flight_at_start` under `client_settings.flight` is the intended setting, not what was seen, and should not be relied on. Corrected on 2026-11-29 after the WSL session found the fault.
 
 ## The one-minute test on 2026-11-22
 
