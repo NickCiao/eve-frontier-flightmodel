@@ -34,6 +34,7 @@ SPEED_X0, SPEED_X1 = 985, 1140
 # Nose circle: a thin orange ring of fixed size, drawn where the ship's nose points.
 NOSE_RADIUS = 100
 NOSE_MIN_SCORE = 0.75
+NAME_ROW0, NAME_ROW1 = 6, 28  # the rows of a 35-row target name image that hold the letters
 SCREEN_CX, SCREEN_CY = 1920, 1080
 
 GLYPH_H, GLYPH_W = 14, 12
@@ -115,7 +116,10 @@ class Readers:
         if full is None:
             raise FileNotFoundError(path)
         self.target_w = full.shape[1]
-        self.target_half = cv2.resize(full, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+        # Only the rows holding the letters are matched. The rows above and below are
+        # background, which changes from place to place and drags the score down.
+        self.target_full = full[NAME_ROW0:NAME_ROW1]
+        self.target_half = cv2.resize(self.target_full, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
         self.in_range_tmpl = cv2.imread(str(ASSETS / "in_range.png"), cv2.IMREAD_GRAYSCALE).astype(np.float32)
         r = NOSE_RADIUS // 2  # the ring is searched for at half size
         ring = np.zeros((2 * r + 5, 2 * r + 5), np.float32)
@@ -235,12 +239,26 @@ class Readers:
         """
         if half is None:
             half = cv2.resize(im, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
-        res = cv2.matchTemplate(cv2.cvtColor(half, cv2.COLOR_BGR2GRAY), self.target_half, cv2.TM_CCOEFF_NORMED)
-        _, score, _, loc = cv2.minMaxLoc(res)
         out = {"label_x": NOTHING, "label_y": NOTHING, "range_m": NOTHING, "in_range": NOTHING}
+        # A quick search at half size finds where the name may be. At half size the score
+        # depends on whether the name sits on an odd or even pixel, so each place is then
+        # matched again at full size.
+        res = cv2.matchTemplate(cv2.cvtColor(half, cv2.COLOR_BGR2GRAY), self.target_half, cv2.TM_CCOEFF_NORMED)
+        th, tw = self.target_full.shape
+        score, x, y = 0.0, 0, 0
+        for _ in range(3):
+            _, coarse, _, loc = cv2.minMaxLoc(res)
+            if coarse < 0.4:
+                break
+            px, py = max(0, loc[0] * 2 - 4), max(0, loc[1] * 2 - 4)
+            patch = cv2.cvtColor(im[py:py + th + 9, px:px + tw + 9], cv2.COLOR_BGR2GRAY)
+            if patch.shape[0] >= th and patch.shape[1] >= tw:
+                _, fine, _, floc = cv2.minMaxLoc(cv2.matchTemplate(patch, self.target_full, cv2.TM_CCOEFF_NORMED))
+                if fine > score:
+                    score, x, y = fine, px + floc[0], py + floc[1] - NAME_ROW0
+            cv2.rectangle(res, (loc[0] - 40, loc[1] - 8), (loc[0] + 40, loc[1] + 8), 0.0, -1)
         if score < 0.7:
             return out
-        x, y = loc[0] * 2, loc[1] * 2
         cx = x + self.target_w // 2
         out["label_x"] = Reading(float(cx), float(score))
         out["label_y"] = Reading(float(y + 17), float(score))

@@ -48,7 +48,12 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--no-input", action="store_true", help="test mode: do not log keys or the mouse")
     p.add_argument("--any-window", action="store_true",
                    help="test mode: record the primary monitor and keep input from every program")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    for name in ("target", "character", "system"):
+        value = getattr(args, name)
+        if "<" in value or ">" in value:
+            p.error(f'--{name} is still the placeholder {value!r}. Give the real name, e.g. --target "Access Dock".')
+    return args
 
 
 class VideoWriter:

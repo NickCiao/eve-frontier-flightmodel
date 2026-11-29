@@ -84,6 +84,20 @@ Speeds ran from -137 to 2,410 m/s. The fastest were during Leap.
 
 **Not looked into**: three single-frame steps of 400 m in the range at long distance. They may be real, since the ship covers 240 m a frame at 2,400 m/s.
 
+## A second target on 2026-11-29
+
+Nick recorded two five-minute sessions, `20261129-112921` and `20261129-114217`. The first includes an approach to an **Access Dock** from 24.6 km to "IN RANGE". The Access Dock shows the same "OUT OF RANGE" and "IN RANGE" line as the Supply Dock, and the range reader read it with no change. Its name image is `capture/eve_capture/assets/target_access_dock.png`.
+
+**A fault this found.** The name was first found on only 82 frames. Two causes: the name image included rows of background above and below the letters, and the match was done at half size, where the score depends on whether the name sits on an odd or even pixel. The reader now matches only the rows holding the letters, and checks each place found at half size again at full size. The name is then found on 543 frames. On the ten-minute session the same change found the Supply Dock on 4,259 frames against 4,236, and no range value changed.
+
+**Not checked by hand**: the readings on these two sessions. On the Access Dock approach, 147 of 363 range values have confidence under 0.5, a larger share than on the Supply Dock. **Not looked into.**
+
+The ten-minute session's `readings.csv` was written again on this date, after the "IN RANGE" fix.
+
+**Targets that can be locked** show no docking line. The second session has one, named Mycena: the label shows the distance in whole kilometres under the name, and the lock panel at the right edge shows it in metres. Neither is read yet. Nick thinks Mycena are computer-controlled; **not confirmed**. They fire a thin red beam at other things, which crosses the screen.
+
+Both sessions were recorded with the target named `<name>`, the placeholder from the instructions. Their `meta.json` files were corrected by hand to "Access Dock" and "none", and the recorder now refuses a placeholder.
+
 ## Speed of the readers
 
 About 76 ms a frame for all readings together, on one CPU core, measured on recorded frames. That is inside the 100 ms a frame allows at 10 frames a second, with little to spare.
