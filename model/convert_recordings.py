@@ -4,7 +4,10 @@ Reads the session folders described in docs/recording-format.md and writes one
 .h5 file in the layout stable-worldmodel's HDF5Dataset reads: flat per-frame
 datasets plus ep_len and ep_offset.
 
-It uses only the video and the input log. It never reads readings.csv.
+The frames and actions come only from the video and the input log. The Stage 2
+readings (readings.csv) are used for one thing: finding stretches where the
+flight display is hidden, so those frames can be left out. No reading is
+written to the output.
 
 Run it in the LeWM environment (see docs/lewm-setup.md):
 
@@ -20,13 +23,14 @@ import datetime
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import h5py
 import hdf5plugin
 import numpy as np
 
-CONVERTER_VERSION = 1
+CONVERTER_VERSION = 2
 DEFAULT_ROOT = "/mnt/f/eve-flight-recordings"
 DEFAULT_KEYS = "e,q,ctrl,space,w,a,s,d"
 FRAME_NS = 100_000_000  # the recorder's 100 ms grid
@@ -46,11 +50,49 @@ def read_inputs(session: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def split_episodes(t: np.ndarray, max_gap_ns: int, min_len: int) -> list[tuple[int, int]]:
-    """Cut the session wherever two frames are further apart than max_gap_ns."""
-    cuts = np.flatnonzero(np.diff(t) > max_gap_ns) + 1
-    bounds = [0, *cuts.tolist(), len(t)]
-    return [(a, b) for a, b in zip(bounds[:-1], bounds[1:]) if b - a >= min_len]
+def runs(mask: np.ndarray) -> list[tuple[int, int]]:
+    """Return (start, end) for each run of True in mask."""
+    d = np.diff(np.concatenate(([0], mask.astype(np.int8), [0])))
+    return list(zip(np.flatnonzero(d == 1).tolist(), np.flatnonzero(d == -1).tolist()))
+
+
+def split_episodes(t: np.ndarray, keep: np.ndarray, max_gap_ns: int, min_len: int):
+    """Episodes are runs of kept frames with no gap longer than max_gap_ns."""
+    episodes = []
+    for a, b in runs(keep):
+        cuts = (np.flatnonzero(np.diff(t[a:b]) > max_gap_ns) + 1 + a).tolist()
+        bounds = [a, *cuts, b]
+        episodes += [(x, y) for x, y in zip(bounds[:-1], bounds[1:]) if y - x >= min_len]
+    return episodes
+
+
+def hidden_display(session: Path, t: np.ndarray, min_run: int, pad: int,
+                   wait_s: int = 900) -> np.ndarray:
+    """Frames where the flight display is hidden: docked, menus, white-outs.
+
+    Found from readings.csv as stretches of at least min_run frames with no
+    throttle gauge, widened by pad frames on each side.
+    """
+    waited = 0
+    while True:  # the readers may be rewriting the file right now
+        with open(session / "readings.csv", newline="") as f:
+            rows = list(csv.DictReader(f))
+        rt = np.array([int(r["t_ns"] or 0) for r in rows], dtype=np.int64)
+        if (len(rt) == len(t) and np.array_equal(rt, t)) or waited >= wait_s:
+            break
+        if waited == 0:
+            print(f"{session.name}: readings.csv is incomplete, waiting", flush=True)
+        time.sleep(10)
+        waited += 10
+    if len(rt) != len(t) or not np.array_equal(rt, t):
+        raise ValueError(f"{session.name}: readings.csv does not match frames.csv "
+                         f"({len(rt)} rows against {len(t)}). Run eve-read again.")
+    missing = np.array([float(r["throttle_conf"] or 0) < 0.5 for r in rows])
+    hidden = np.zeros(len(t), dtype=bool)
+    for a, b in runs(missing):
+        if b - a >= min_run:
+            hidden[max(0, a - pad):b + pad] = True
+    return hidden
 
 
 def held_time(events: list[dict], name: str, t_end: int):
@@ -76,7 +118,31 @@ def held_time(events: list[dict], name: str, t_end: int):
     return lambda q: np.interp(q.astype(np.float64), xs, ys)
 
 
-def build_actions(t: np.ndarray, episodes, events: list[dict], keys: list[str]):
+def docked_from_inputs(t: np.ndarray, events: list[dict], pad: int,
+                       max_len: int = 300, unpaired_len: int = 50) -> np.ndarray:
+    """Frames where F opened a dock's or a container's window.
+
+    The window leaves the throttle gauge readable, so the readings do not find
+    these. An F press followed by an Esc press within max_len frames is a
+    docking: everything between them is left out. Any other F press leaves out
+    the next unpaired_len frames, which covers a window that closed by itself.
+    """
+    presses = [(e["name"], int(np.searchsorted(t, int(e["t_ns"]), side="left")))
+               for e in events
+               if e["kind"] == "key" and e["state"] == "down" and e["name"] in ("f", "esc")]
+    docked = np.zeros(len(t), dtype=bool)
+    for (name, i), nxt in zip(presses, [*presses[1:], (None, None)]):
+        if name != "f":
+            continue
+        if nxt[0] == "esc" and nxt[1] - i <= max_len:
+            docked[max(0, i - 1):nxt[1] + pad] = True
+        else:
+            docked[max(0, i - 1):i + unpaired_len] = True
+    return docked
+
+
+def build_actions(t: np.ndarray, events: list[dict], keys: list[str],
+                  max_gap_ns: int, aimed_at_start: bool):
     """One action row per frame: the input between that frame and the next one.
 
     Columns: mouse dx, mouse dy (summed counts), then for each key the fraction
@@ -87,9 +153,8 @@ def build_actions(t: np.ndarray, episodes, events: list[dict], keys: list[str]):
     end = np.empty_like(t)
     end[:-1] = t[1:]
     end[-1] = t[-1] + FRAME_NS
-    for _, b in episodes:  # the last frame of an episode has no next frame
-        end[b - 1] = t[b - 1] + FRAME_NS
-    end = np.minimum(end, start + 2 * FRAME_NS)
+    # a frame followed by a gap has no next frame, so it gets one frame's worth
+    end = np.where(end - start > max_gap_ns, start + FRAME_NS, end)
 
     action = np.zeros((n, 2 + len(keys)), dtype=np.float32)
 
@@ -109,7 +174,7 @@ def build_actions(t: np.ndarray, episodes, events: list[dict], keys: list[str]):
 
     # Inputs the action does not carry: other key presses and mouse buttons.
     other = np.zeros(n, dtype=np.uint8)
-    aimed = np.ones(n, dtype=np.uint8)  # every session starts with aimed flight on
+    aimed = np.full(n, 1 if aimed_at_start else 0, dtype=np.uint8)
     c_presses = []
     for e in events:
         is_other_key = e["kind"] == "key" and e["state"] == "down" and e["name"] not in keys
@@ -169,9 +234,21 @@ def main() -> None:
     p.add_argument("--max-gap-ms", type=float, default=150.0,
                    help="a longer gap between frames starts a new episode")
     p.add_argument("--min-episode", type=int, default=50, help="frames")
+    p.add_argument("--mouse-clip", type=float, default=1000.0,
+                   help="limit on mouse counts in one frame, each axis. 0 for no limit")
+    p.add_argument("--aimed-off-at-start", default="",
+                   help="sessions that start with aimed flight off, comma-separated. "
+                        "meta.json's aimed_flight_at_start is used when it is there")
+    p.add_argument("--keep-aimed-off", action="store_true",
+                   help="keep frames where aimed flight is off")
+    p.add_argument("--keep-hidden", action="store_true",
+                   help="keep frames where the flight display is hidden. readings.csv is then not read")
+    p.add_argument("--hidden-min-run", type=int, default=5, help="frames")
+    p.add_argument("--hidden-pad", type=int, default=5, help="frames")
     args = p.parse_args()
 
     keys = [k for k in args.keys.split(",") if k]
+    off_at_start = {s for s in args.aimed_off_at_start.split(",") if s}
     action_names = ["mouse_dx", "mouse_dy", *[f"held_{k}" for k in keys]]
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -188,6 +265,7 @@ def main() -> None:
                       **hdf5plugin.Blosc(cname="lz4", clevel=5, shuffle=hdf5plugin.Blosc.SHUFFLE))
         cols = {
             "action": make("action", (len(action_names),), np.float32, 1000),
+            "mouse_raw": make("mouse_raw", (2,), np.float32, 1000),
             "episode_idx": make("episode_idx", (), np.int64, 1000),
             "step_idx": make("step_idx", (), np.int64, 1000),
             "session_idx": make("session_idx", (), np.int32, 1000),
@@ -211,12 +289,33 @@ def main() -> None:
             crops.append(crop)
             t = read_frames(session)
             events = read_inputs(session)
-            episodes = split_episodes(t, int(args.max_gap_ms * 1e6), args.min_episode)
-            action, other, aimed = build_actions(t, episodes, events, keys)
+            max_gap_ns = int(args.max_gap_ms * 1e6)
+            aimed_at_start = meta.get("aimed_flight_at_start")
+            if aimed_at_start is None:
+                aimed_at_start = name not in off_at_start
+            action, other, aimed = build_actions(t, events, keys, max_gap_ns, bool(aimed_at_start))
+            mouse_raw = action[:, :2].copy()
+            if args.mouse_clip > 0:
+                action[:, :2] = np.clip(action[:, :2], -args.mouse_clip, args.mouse_clip)
+
+            wanted = np.ones(len(t), dtype=bool)
+            n_hidden = n_aimed_off = 0
+            if not args.keep_hidden:
+                hidden = hidden_display(session, t, args.hidden_min_run, args.hidden_pad)
+                n_hidden = int(hidden.sum())
+                wanted &= ~hidden
+                docked = docked_from_inputs(t, events, args.hidden_pad) & wanted
+                n_hidden += int(docked.sum())
+                wanted &= ~docked
+            if not args.keep_aimed_off:
+                n_aimed_off = int((wanted & (aimed == 0)).sum())
+                wanted &= aimed == 1
+            episodes = split_episodes(t, wanted, max_gap_ns, args.min_episode)
 
             keep = np.zeros(len(t), dtype=bool)
             for a, b in episodes:
                 keep[a:b] = True
+            n_clipped = int((np.abs(mouse_raw[keep]) > args.mouse_clip).any(axis=1).sum()) if args.mouse_clip > 0 else 0
 
             batch, n_decoded = [], 0
             for i, frame in enumerate(decode(session, crop, size)):
@@ -234,6 +333,7 @@ def main() -> None:
             for a, b in episodes:
                 ep = len(ep_len)
                 append(cols["action"], action[a:b])
+                append(cols["mouse_raw"], mouse_raw[a:b])
                 append(cols["episode_idx"], np.full(b - a, ep))
                 append(cols["step_idx"], np.arange(b - a))
                 append(cols["session_idx"], np.full(b - a, s_idx))
@@ -244,8 +344,10 @@ def main() -> None:
                 ep_len.append(b - a)
                 ep_offset.append(total)
                 total += b - a
-            print(f"{name}: {len(t)} frames, {len(episodes)} episode(s), "
-                  f"{int(keep.sum())} frames kept, crop {crop}", flush=True)
+            print(f"{name}: {len(t)} frames, {int(keep.sum())} kept in {len(episodes)} episode(s). "
+                  f"Left out: {n_hidden} display hidden, {n_aimed_off} aimed flight off, "
+                  f"{len(t) - int(keep.sum()) - n_hidden - n_aimed_off} in short pieces. "
+                  f"{n_clipped} kept frames had the mouse clipped", flush=True)
 
         if pixels.shape[0] != total:
             sys.exit(f"wrote {pixels.shape[0]} frames but {total} action rows")
@@ -257,6 +359,9 @@ def main() -> None:
         f.attrs["action_names"] = json.dumps(action_names)
         f.attrs["crops_xywh"] = json.dumps(crops)
         f.attrs["size"] = size
+        f.attrs["mouse_clip"] = args.mouse_clip
+        f.attrs["kept_hidden"] = bool(args.keep_hidden)
+        f.attrs["kept_aimed_off"] = bool(args.keep_aimed_off)
         f.attrs["action_timing"] = "row n holds the input between frame n and frame n+1"
 
     print(f"wrote {out}: {total} frames, {len(ep_len)} episode(s), action = {action_names}")
