@@ -98,6 +98,32 @@ The ten-minute session's `readings.csv` was written again on this date, after th
 
 Both sessions were recorded with the target named `<name>`, the placeholder from the instructions. Their `meta.json` files were corrected by hand to "Access Dock" and "none", and the recorder now refuses a placeholder.
 
+## The throttle step test on 2026-11-29
+
+Nick recorded session `20261129-130344`: E tapped up to full, Q tapped down through zero to full reverse, then E back toward zero. The throttle reading was compared with the logged key presses.
+
+**What the gauge shows**
+
+- **Forward fill is bright orange, reverse fill is white.** Both show the throttle setting, not the speed: the fill moves at once on a tap, and the speed marker follows.
+- **Full forward throttle reads 0.79, not 1.** The top fifth of the gauge is hatched and is only filled during Leap, where the reading reaches 1.
+- **Reverse has 9 even steps.** Each tap moved the reading by about one ninth.
+- **Forward steps were not even.** 33 taps took the gauge from zero to full. One tap moved the reading by 0.014 to 0.050, and longer presses moved it further (taps lasted 43 to 113 ms). Whether a tap is one fixed step is **not settled**; the earlier count of 35 steps is not confirmed.
+- **Full throttle speed** settled near 595 m/s. **Full reverse** settled at -87 m/s.
+
+**A fault this found.** The reader looked for orange in the reverse part, so every reverse setting read as 0. It now reads the white fill. The readings on earlier sessions gave 0 for any reverse throttle.
+
+**A limit that remains.** In reverse the speed marker often sits over the end of the fill, and the marker is taller than one step. The reading is then given with confidence 0.4. In this session 387 of 593 reverse frames were read with full confidence.
+
+**Not checked**: the hold test (holding E or Q) was not recorded. Speed was read with confidence 0.5 or more on only 2,199 of 3,001 frames in this session, well below the earlier sessions. **Not looked into**; the background was very bright.
+
+## The steering recording on 2026-11-29
+
+Session `20261129-131811`: toggles of aimed flight, slow camera sweeps with aimed flight off, then camera flicks with it on.
+
+- **The compass strip follows the camera, not the ship.** It moved through the sweeps made with aimed flight off.
+- **The hint bar names the mode.** It shows "Disable Aimed Flight" when aimed flight is on and "Enable Aimed Flight" when it is off, and its layout shifts. A reader for this is **not built yet**.
+- **Pixels to angles is still open.** The recording was made close to station walls with no target label on screen, and tracking the scene directly did not give a usable result.
+
 ## Speed of the readers
 
 About 76 ms a frame for all readings together, on one CPU core, measured on recorded frames. That is inside the 100 ms a frame allows at 10 frames a second, with little to spare.

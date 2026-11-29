@@ -25,6 +25,7 @@ GAUGE_X0, GAUGE_X1 = 975, 981      # columns inside the bar
 GAUGE_Y_MAX = 686                  # top of the bar (full throttle)
 GAUGE_Y_ZERO = 1385                # just above the zero mark
 GAUGE_Y_REV0, GAUGE_Y_REV1 = 1394, 1478  # the reverse part, below zero
+GAUGE_REV_FULL = 79                # rows of white fill at full reverse
 
 # Speed: white text above an orange marker that slides up and down beside the gauge.
 MARKER_X0, MARKER_X1 = 1000, 1085
@@ -217,14 +218,31 @@ class Readers:
                     break
             y -= 1
         forward = (GAUGE_Y_ZERO - top) / (GAUGE_Y_ZERO - GAUGE_Y_MAX)
-        reverse = float(fill[GAUGE_Y_REV0:GAUGE_Y_REV1].mean())
+        # reverse: the fill is white, and runs down from the zero mark. The speed marker
+        # can sit across it, so a short break is allowed.
+        white = col.min(axis=1) > 240
+        bottom = GAUGE_Y_REV0
+        gap = 0
+        for y in range(GAUGE_Y_REV0, GAUGE_Y_REV1):
+            if white[y]:
+                bottom = y + 1
+                gap = 0
+            else:
+                gap += 1
+                if gap > 22:
+                    break
+        reverse = min(1.0, (bottom - GAUGE_Y_REV0) / GAUGE_REV_FULL)
         # The bar's outline is an orange line at x = 986. If it is missing, the display is hidden.
         edge = im[GAUGE_Y_MAX:GAUGE_Y_ZERO, 986:988].astype(np.float32).mean(axis=(0, 1))
         shown = edge[2] > 90 and edge[2] > edge[1] * 1.5 and edge[2] > edge[0] * 1.5
         if not shown:
             return NOTHING
-        if reverse > 0.05 and forward < 0.02:
-            return Reading(-reverse, 0.9)
+        if reverse > 0.03:  # white is only ever the reverse fill, so it wins over stray orange
+            # If the fill stops at the speed marker, its true end is hidden under the marker,
+            # which is taller than one throttle step. The reading is then only roughly right.
+            below = col[bottom + 2:bottom + 6].mean(axis=0) if bottom + 6 < len(col) else None
+            hidden = below is not None and below[2] > 200 and below[0] < 120 and below[2] > below[1] * 1.3
+            return Reading(-reverse, 0.4 if hidden else 0.9)
         return Reading(float(forward), 0.9)
 
     # -- target label --------------------------------------------------------
