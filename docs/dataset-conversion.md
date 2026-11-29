@@ -2,7 +2,7 @@
 
 Written on 2026-11-29 for NIC-120. The converter is [`model/convert_recordings.py`](../model/convert_recordings.py). It turns the session folders described in [`recording-format.md`](recording-format.md) into one HDF5 file that LeWM's data loader reads.
 
-It was tried on one session, `20261122-190951`. No model has been trained on its output. The action format and the crop below are first choices, and Nick has not yet decided them.
+It was tried on one session, `20261122-190951`. No model has been trained on its output. Nick chose the action format on 2026-11-29. The crop is a first choice, and Nick has not yet decided it.
 
 ## Running it
 
@@ -31,15 +31,15 @@ At this size:
 
 ## Actions
 
-One row for each frame, with six numbers:
+One row for each frame, with ten numbers:
 
 | Slot | Value |
 | --- | --- |
 | `mouse_dx`, `mouse_dy` | The mouse's movement counts, summed |
-| `held_e`, `held_q`, `held_ctrl`, `held_space` | The fraction of the interval the key was held, from 0 to 1 |
+| `held_e`, `held_q`, `held_ctrl`, `held_space`, `held_w`, `held_a`, `held_s`, `held_d` | The fraction of the interval the key was held, from 0 to 1 |
 
 - **Timing.** Row `n` holds the input between frame `n` and frame `n+1`. This matches LeWM's datasets, where an action leads to the next frame. The recording format groups inputs with the frame they come before, so the converter shifts them by one frame.
-- **Keys with a slot** are set by `--keys`. E and Q are the throttle, Ctrl is the brake, and Space is Leap.
+- **Keys with a slot** are set by `--keys`. E and Q are the throttle, Ctrl is the brake, and Space is Leap. W, A, S, and D strafe while aimed flight is on, and pitch and yaw while it is off. Nick asked for the strafe keys on 2026-11-29.
 - **Mouse counts are stored as logged.** LeWM rescales each slot by the dataset's mean and spread when training.
 - **The throttle level is not an action.** The model has to learn it from the gauge in the frame.
 
@@ -65,14 +65,13 @@ On `20261122-190951`, 5,981 frames in one episode:
 | --- | --- |
 | Frames decoded against rows in `frames.csv` | Equal |
 | Total mouse movement against the input log | Equal on both axes |
-| Total time each key is held against the input log | Equal for all four keys |
+| Total time each key is held against the input log | Equal for all eight keys. A and D were never pressed in this session |
 | The first E press | Falls in the interval of the row that carries it |
-| LeWM's loader with its own settings (4 steps of 5 frames) | 5,962 clips. A batch has frames of 4 by 3 by 224 by 224 and actions of 4 by 30 |
-| Other inputs | 16 frames. Aimed flight was on throughout |
+| LeWM's loader with its own settings (4 steps of 5 frames) | 5,962 clips. A batch has frames of 4 by 3 by 224 by 224 and actions of 4 by 50 |
+| Other inputs | 10 frames. Aimed flight was on throughout |
 
 ## Not decided
 
-- **The action format.** Which keys get a slot. W, A, S, and D (strafe) have none so far.
 - **The crop.** The centre square keeps the whole flight display. A tighter crop would make the gauge larger and lose the surroundings.
 - **Large mouse movements.** Most frames have under 30 counts and the largest has 1,799. A few large values stretch the scale, so the counts may need clipping.
 - **Frames to leave out.** Docked views, menus, white-outs, and stretches with aimed flight off are still in the file. The input log alone cannot find most of them. The Stage 2 readings could, which needs Nick's decision.

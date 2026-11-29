@@ -28,7 +28,7 @@ import numpy as np
 
 CONVERTER_VERSION = 1
 DEFAULT_ROOT = "/mnt/f/eve-flight-recordings"
-DEFAULT_KEYS = "e,q,ctrl,space"
+DEFAULT_KEYS = "e,q,ctrl,space,w,a,s,d"
 FRAME_NS = 100_000_000  # the recorder's 100 ms grid
 
 
