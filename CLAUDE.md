@@ -9,12 +9,8 @@ Read the Notion page [EVE AI Program: Flight World Model Experiment](https://app
 
 ## Rules
 
-- Automated input is sent only on Nick's own account, with Nick at the keyboard.
 - Both pilots use only what is on the screen. The client's own logs are saved only where that needs no change to the client, and neither pilot sees them.
-- The world model is never trained on the Stage 2 readings without Nick's decision.
 - Recordings, frames, datasets, and checkpoints are never committed. This repo is public.
-- Publishing any footage, frames, or data needs Nick's decision first.
-- No cloud GPU spending.
 - Secrets go in `.env`, which is ignored. Never commit a key.
 
 ## Conventions
