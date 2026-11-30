@@ -22,7 +22,6 @@ In the LeWM environment from [`lewm-setup.md`](lewm-setup.md):
 
 ```bash
 python model/convert_recordings.py --out $STABLEWM_HOME/datasets/eve_v1.h5 \
-  --aimed-off-at-start 20261129-131811,20261129-152218 \
   20261122-182446 20261122-190951 20261129-112921 20261129-114217 \
   20261129-130344 20261129-131811 20261129-152218 20261129-141154
 ```
@@ -68,7 +67,7 @@ One row for each frame, with ten numbers:
 | Left out | How it is found |
 | --- | --- |
 | Display hidden: white-outs, the map, some menus | `readings.csv` has no throttle gauge for 5 frames or more. 5 frames on each side go too |
-| Docked | An F press followed by an Esc press within 30 seconds. Everything between them goes |
+| Docked | An F press followed by an Esc press within 30 seconds. Everything between them goes. Frames that `readings.csv` marks as docked go too |
 | A window opened by F that closed by itself | Any other F press. The next 5 seconds go |
 | Aimed flight off | Counted from C presses, from the mode the session started in |
 
@@ -133,10 +132,11 @@ On the eight-session file:
 
 ## Found on the way
 
-- **Not every session starts with aimed flight on.** `20261129-131811` and `20261129-152218` start with it off. The other six start with it on. This was read by eye from the hint bar in each session's first frames. The converter takes the list in `--aimed-off-at-start`, or `aimed_flight_at_start` in `meta.json` if the recorder adds it.
+- **Not every session starts with aimed flight on.** `20261129-131811` and `20261129-152218` start with it off. The other six start with it on. This was read by eye from the hint bar in each session's first frames. Since 2026-11-29 the readers write `aimed_flight_at_start` to `meta.json`, and the converter uses it. `--aimed-off-at-start` is only for a session without that field.
+- **The readers' new columns agree with the converter.** On 2026-11-29 the Windows session added `aimed_flight` and `docked` to `readings.csv`. Aimed flight counted from C presses differs from the reading in 6 of 24,764 frames, all at the frame of a toggle. Every frame read as docked was already left out by the F and Esc rule. The dataset did not change.
 
 ## Limits
 
-- **The docked rule is a guess from key presses.** An F press that did nothing still costs 5 seconds of frames. A dock left by some other key than Esc would be missed. A reading of "a window is open" would be better.
+- **The docked rule is partly a guess from key presses.** An F press that did nothing still costs 5 seconds of frames. The readers mark the dock's window but not the map or the inventory.
 - **C pressed while a menu has focus** would be counted as a toggle when it was not.
 - **Leap is in the data** as the Space slot. Whether the planner may use it is a Stage 7 question.

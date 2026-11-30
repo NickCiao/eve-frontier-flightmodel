@@ -71,7 +71,7 @@ def hidden_display(session: Path, t: np.ndarray, min_run: int, pad: int,
     """Frames where the flight display is hidden: docked, menus, white-outs.
 
     Found from readings.csv as stretches of at least min_run frames with no
-    throttle gauge, widened by pad frames on each side.
+    throttle gauge, and frames read as docked, widened by pad frames on each side.
     """
     waited = 0
     while True:  # the readers may be rewriting the file right now
@@ -92,6 +92,10 @@ def hidden_display(session: Path, t: np.ndarray, min_run: int, pad: int,
     for a, b in runs(missing):
         if b - a >= min_run:
             hidden[max(0, a - pad):b + pad] = True
+    # the dock's window, where the readers found its title
+    docked = np.array([(r.get("docked") or "").lower() == "true" for r in rows])
+    for a, b in runs(docked):
+        hidden[max(0, a - pad):b + pad] = True
     return hidden
 
 
