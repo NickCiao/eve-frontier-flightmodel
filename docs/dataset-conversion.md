@@ -133,7 +133,7 @@ On the eight-session file:
 ## Found on the way
 
 - **Not every session starts with aimed flight on.** `20261129-131811` and `20261129-152218` start with it off. The other six start with it on. This was read by eye from the hint bar in each session's first frames. Since 2026-11-29 the readers write `aimed_flight_at_start` to `meta.json`, and the converter uses it. `--aimed-off-at-start` is only for a session without that field.
-- **The readers' new columns agree with the converter.** On 2026-11-29 the Windows session added `aimed_flight` and `docked` to `readings.csv`. Aimed flight counted from C presses differs from the reading in 6 of 24,764 frames, all at the frame of a toggle. Every frame read as docked was already left out by the F and Esc rule. The dataset did not change.
+- **The readers' new columns agree with the converter.** On 2026-11-29 the Windows session added `aimed_flight` and `docked` to `readings.csv`. Aimed flight counted from C presses differs from the reading in 6 of 24,764 frames, all at the frame of a toggle. Every frame read as docked was already left out by the F and Esc rule. A fresh conversion would keep 21,055 frames, one fewer than the file made earlier that day, because one session was re-read. The file was not remade.
 
 ## Limits
 
